@@ -14,7 +14,7 @@
 <body>
 
   <!-- ANIMACIÓN DE ENTRADA -->
-  <div id="splash" class="splash" aria-hidden="true">
+  <div id="splash" class="splash" role="dialog" aria-label="Portada de Kaué Coffee">
     <div class="splash-inner">
       <div class="cup-stage">
         <div class="steam"><i></i><i></i><i></i></div>
@@ -37,10 +37,12 @@
       </div>
       <h1 class="splash-title"><span>Kaué Coffee</span></h1>
       <p class="splash-sub">Café mexicano de especialidad</p>
+      <div class="splash-actions">
+        <button id="splashEnter" class="btn-cta" type="button">Entrar</button>
+        <button id="splashMenu" class="btn-ghost" type="button">Ver menú</button>
+      </div>
     </div>
-    <button id="splashSkip" class="splash-skip" type="button">Saltar</button>
   </div>
-  <script>if (sessionStorage.getItem('kaue_splash')) document.getElementById('splash').remove();</script>
 
   <header class="navbar">
     <a href="#inicio" class="logo"><i class="fa-solid fa-mug-hot"></i><span>Kaué Coffee</span></a>

@@ -460,14 +460,18 @@ initAuth();
 iniciarNotificacionPedido();
 route();
 
-// ============ ANIMACIÓN DE ENTRADA (una vez por sesión) ============
+// ============ PORTADA (se muestra al abrir la página y espera a que el usuario entre) ============
 (function () {
   const s = $('splash');
   if (!s) return;
-  if (sessionStorage.getItem('kaue_splash') || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { s.remove(); return; }
-  sessionStorage.setItem('kaue_splash', '1');
   document.body.classList.add('no-scroll');
-  const fin = () => { s.classList.add('hide'); document.body.classList.remove('no-scroll'); setTimeout(() => s.remove(), 800); };
-  const t = setTimeout(fin, 4800);
-  $('splashSkip').addEventListener('click', () => { clearTimeout(t); fin(); });
+  const entrar = destino => {
+    location.hash = destino;           // #inicio o #menu
+    s.classList.add('hide');
+    document.body.classList.remove('no-scroll');
+    setTimeout(() => s.remove(), 800);
+  };
+  $('splashEnter').addEventListener('click', () => entrar('#inicio'));
+  $('splashMenu').addEventListener('click', () => entrar('#menu'));
+  setTimeout(() => $('splashEnter').focus(), 3800);
 })();

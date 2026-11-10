@@ -296,3 +296,16 @@ body.no-scroll { overflow: hidden; }
 .pedido-foot { display: flex; justify-content: space-between; align-items: center; gap: .6rem; }
 .pedido-foot select { padding: .4rem .7rem; border-radius: 8px; border: 1px solid var(--border); font: inherit; }
 .pedidos-empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 2rem 0; }
+
+/* ===== PORTADA: BOTONES DE ENTRADA ===== */
+.splash-actions { display: flex; gap: .8rem; justify-content: center; flex-wrap: wrap; margin-top: 1.8rem; visibility: hidden; animation: showBtns .8s ease 3.7s forwards; }
+.splash-actions .btn-cta, .splash-actions .btn-ghost { min-width: 150px; font-size: 1rem; }
+@keyframes showBtns { from { opacity: 0; transform: translateY(8px); visibility: visible; } to { opacity: 1; transform: none; visibility: visible; } }
+@media (prefers-reduced-motion: reduce) {
+  .coffee { transform: none; }
+  .splash-title span { clip-path: none; }
+  .splash-title::after { width: 100%; }
+  .splash-sub { opacity: 1; }
+  .splash-actions { visibility: visible; opacity: 1; }
+  .steam { display: none; }
+}
