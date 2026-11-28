@@ -151,7 +151,7 @@ function updateCartUI() {
   $('cartTotal').textContent = money(total);
 }
 
-$('cartBtn').addEventListener('click', () => $('cartModal').classList.remove('hidden'));
+$('cartBtn').addEventListener('click', () => abrirCarrito(false));
 $('closeCartModal').addEventListener('click', () => $('cartModal').classList.add('hidden'));
 
 // ============ 5. SESIÓN (Supabase, o modo local si no hay claves) ============
@@ -358,6 +358,204 @@ $('checkoutBtn').addEventListener('click', async () => {
   }, 250);
 });
 
+// ============ PEDIDO POR VOZ Y POR TEXTO ============
+// El mismo analizador sirve para el micrófono, el cuadro de texto y el chatbot.
+const normTxt = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+// Cómo puede llamarle la gente (o entenderle el micrófono) a cada producto. Sin acentos.
+const ALIAS = {
+  1: ['cafe americano', 'americano', 'cafe', 'cafecito'],
+  2: ['cappuccino', 'capuchino', 'capuccino', 'cappucino', 'capucino', 'cappuchino'],
+  3: ['latte de vainilla', 'cafe latte', 'latte', 'late'],
+  4: ['espresso doble', 'cafe expreso', 'espresso', 'expreso', 'expresso', 'espreso'],
+  5: ['mocha blanco', 'mocha', 'moca', 'mokka'],
+  6: ['cold brew artesanal', 'cold brew', 'coldbrew', 'cold bru', 'cafe frio', 'cafe helado'],
+  7: ['iced caramel macchiato', 'caramel macchiato', 'iced caramel', 'caramelo helado', 'macchiato', 'maquiato', 'maquiado'],
+  8: ['frappe de chocolate', 'frappe', 'frape', 'frappuccino', 'frapuchino'],
+  9: ['smoothie de frutos rojos', 'batido de frutos rojos', 'frutos rojos', 'smoothie', 'esmuti', 'esmusi'],
+  10: ['te matcha helado', 'te matcha', 'matcha', 'macha'],
+  11: ['croissant de mantequilla', 'croissant', 'croisant', 'croasan', 'cruasan', 'crusan', 'croisan', 'crosan', 'cuernito'],
+  12: ['muffin de arandanos', 'panque de arandanos', 'muffin', 'mufin', 'maffin', 'mofin'],
+  13: ['cheesecake de fresa', 'cheesecake', 'cheescake', 'cheese cake', 'chisqueik', 'chiskeik', 'chizcake', 'pastel de queso', 'pay de queso'],
+  14: ['brownie de nuez', 'brownie', 'brauni', 'brouni', 'brownis'],
+  15: ['dona glaseada', 'dona', 'donut', 'rosquilla'],
+  16: ['panini de pavo y queso', 'sandwich de pavo', 'pavo y queso', 'panini', 'panino'],
+  17: ['bagel de salmon', 'bagel', 'beigel', 'beigl', 'bagle', 'salmon'],
+  18: ['sandwich caprese', 'sandwich de caprese', 'caprese', 'capresse', 'ciabatta']
+};
+const PALABRAS_NUM = { un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, quince: 15, veinte: 20 };
+const VERBOS_PEDIDO = ['quiero', 'quisiera', 'ponme', 'dame', 'agrega', 'agregame', 'anade', 'anademe', 'pido', 'pedir', 'pediria', 'ordenar', 'mandame', 'traeme', 'me das', 'me pones', 'me regalas', 'necesito', 'llevo', 'llevar', 'compro', 'comprar', 'apartame'];
+const PALABRAS_PREGUNTA = ['cuanto', 'cuesta', 'precio', 'que lleva', 'que tiene', 'tienen', 'hay ', 'ingredientes', 'que es', 'como '];
+const STOP = new Set(['quiero', 'quisiera', 'dame', 'ponme', 'agrega', 'agregame', 'anade', 'pedir', 'pedido', 'pediria', 'ordenar', 'favor', 'gracias', 'tambien', 'necesito', 'comprar', 'llevar', 'carrito', 'ademas', 'bebida', 'bebidas', 'postre', 'postres', 'buenas', 'buenos', 'tardes', 'noches', 'hola', 'porfavor', 'mandame', 'traeme', 'regalas', 'pones', 'cuesta', 'cuanto', 'precio', 'tienen', 'tiene', 'ayuda']);
+const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const ALIAS_RE = [];
+const FUZZY = [];
+Object.entries(ALIAS).forEach(([id, lista]) => lista.forEach(a => {
+  ALIAS_RE.push({ id: Number(id), len: a.length, re: new RegExp('\\b' + escRe(a) + '(?:s|es)?\\b', 'g') });
+  if (!a.includes(' ') && a.length >= 5) FUZZY.push({ id: Number(id), alias: a });
+}));
+
+function lev(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+
+// Texto -> cadena simple donde las cantidades quedan como dígitos ("dos" -> "2")
+function normalizarPedido(text) {
+  let t = normTxt(text).replace(/[^a-z0-9\s]/g, ' ').replace(/(\d)([a-z])/g, '$1 $2').replace(/([a-z])(\d)/g, '$1 $2');
+  t = t.replace(/\bcafes\b/g, 'cafe')
+    .replace(/\bmedia docena\b/g, ' 6 ')
+    .replace(/\b(?:una |un )?docena\b/g, ' 12 ')
+    .replace(/\b(?:un )?par de\b/g, ' 2 ');
+  t = t.replace(/\b[a-z]+\b/g, w => Object.prototype.hasOwnProperty.call(PALABRAS_NUM, w) ? ' ' + PALABRAS_NUM[w] + ' ' : w);
+  return t.replace(/\s+/g, ' ').trim();
+}
+
+// Devuelve { items: [{ p, qty, explicit }] }  (explicit = la persona dijo la cantidad)
+function parseOrder(text) {
+  const t = normalizarPedido(text);
+  const cand = [];
+  ALIAS_RE.forEach(({ id, len, re }) => {
+    re.lastIndex = 0; let m;
+    while ((m = re.exec(t))) cand.push({ id, len, start: m.index, end: m.index + m[0].length });
+  });
+  cand.sort((a, b) => b.len - a.len || a.start - b.start);   // gana el nombre más largo
+  const picked = [];
+  const libre = c => picked.every(p => c.end <= p.start || c.start >= p.end);
+  cand.forEach(c => { if (libre(c)) picked.push(c); });
+
+  // Palabras mal escuchadas o mal escritas (ej. "cruasanes", "capuchinos", "americana")
+  const reW = /[a-z]{5,}/g; let m;
+  while ((m = reW.exec(t))) {
+    const c = { start: m.index, end: m.index + m[0].length };
+    if (STOP.has(m[0]) || !libre(c)) continue;
+    let best = null, bd = 99;
+    FUZZY.forEach(f => { const d = lev(m[0], f.alias); if (d < bd) { bd = d; best = f; } });
+    if (best && bd <= (m[0].length <= 6 ? 1 : 2)) picked.push({ ...c, id: best.id });
+  }
+
+  picked.sort((a, b) => a.start - b.start);
+  let prevEnd = 0; const items = [];
+  picked.forEach(c => {
+    const nums = t.slice(prevEnd, c.start).match(/\d+/g);   // la cantidad es el último número antes del producto
+    const explicit = !!nums;
+    const qty = Math.max(1, Math.min(explicit ? parseInt(nums[nums.length - 1], 10) : 1, 20));
+    prevEnd = c.end;
+    const ya = items.find(i => i.p.id === c.id);
+    if (ya) { ya.qty = Math.min(ya.qty + qty, 20); ya.explicit = ya.explicit || explicit; }
+    else items.push({ p: byId(c.id), qty, explicit });
+  });
+  return { items };
+}
+// --- fin del analizador ---
+
+function addQty(id, qty) {
+  const line = cart.find(l => l.id === id);
+  if (line) line.qty = Math.min(line.qty + qty, 99); else cart.push({ id, qty });
+  saveCartState();
+  updateCartUI();
+}
+
+function abrirCarrito(porPedidoRapido) {
+  const hint = $('cartHint');
+  hint.classList.toggle('hidden', !porPedidoRapido);
+  hint.textContent = currentUser
+    ? 'Revisa tu pedido y presiona el botón para comprar y descargar tu ticket.'
+    : 'Revisa tu pedido. Para comprar necesitas iniciar sesión.';
+  $('cartModal').classList.remove('hidden');
+}
+
+// Agrega los productos al carrito, abre el carrito y devuelve un resumen en texto
+function agregarPedido(items) {
+  items.forEach(({ p, qty }) => addQty(p.id, qty));
+  abrirCarrito(true);
+  return items.map(i => `${i.qty} × ${i.p.name}`).join(', ');
+}
+
+function setVoice(msg, tipo) {
+  const s = $('voiceStatus');
+  s.textContent = msg;
+  s.className = 'voice-status' + (tipo ? ' ' + tipo : '');
+}
+
+function procesarPedido(texto) {
+  const { items } = parseOrder(texto);
+  if (!items.length) {
+    setVoice('No encontré productos del menú en lo que dijiste. Prueba con: «quiero dos cappuccinos y un croissant».', 'error');
+    return false;
+  }
+  setVoice(`Agregué a tu carrito: ${agregarPedido(items)}.`, 'ok');
+  return true;
+}
+
+// ---- Micrófono (Web Speech API: Chrome, Edge y Safari) ----
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recog = null, escuchando = false;
+
+function iniciarVoz() {
+  if (!SR) {
+    setVoice('Tu navegador no permite dictado por voz (usa Chrome o Edge). Puedes escribir tu pedido en el cuadro de abajo.', 'error');
+    $('voiceText').focus();
+    return;
+  }
+  const finales = [];
+  let huboError = false;
+  recog = new SR();
+  recog.lang = 'es-MX';
+  recog.interimResults = true;
+  recog.continuous = false;
+  recog.maxAlternatives = 4;
+
+  recog.onstart = () => {
+    escuchando = true;
+    $('voiceBtn').classList.add('listening');
+    $('voiceTranscript').textContent = '';
+    setVoice('Escuchando… di tu pedido, por ejemplo: «dos croissants y un latte».');
+  };
+  recog.onresult = e => {
+    let parcial = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) finales.push(Array.from(r).map(a => a.transcript)); else parcial += r[0].transcript;
+    }
+    $('voiceTranscript').textContent = '“' + (finales.map(a => a[0]).join(' ') + ' ' + parcial).trim() + '”';
+  };
+  recog.onerror = e => {
+    huboError = true;
+    const msg = {
+      'not-allowed': 'No tengo permiso para usar el micrófono. Actívalo en el candado de la barra de direcciones y vuelve a intentarlo.',
+      'service-not-allowed': 'El navegador bloqueó el reconocimiento de voz. Revisa el permiso del micrófono.',
+      'no-speech': 'No te escuché. Toca el micrófono e inténtalo otra vez.',
+      'audio-capture': 'No encontré ningún micrófono conectado.',
+      'network': 'El dictado por voz necesita conexión a internet.'
+    }[e.error] || 'No se pudo usar el micrófono (' + e.error + '). Puedes escribir tu pedido abajo.';
+    setVoice(msg, 'error');
+  };
+  recog.onend = () => {
+    escuchando = false;
+    $('voiceBtn').classList.remove('listening');
+    if (!finales.length) { if (!huboError) setVoice('No te escuché. Toca el micrófono e inténtalo otra vez.', 'error'); return; }
+    // De las alternativas que entregó el micrófono, se usa la que mejor reconoce productos
+    const mejor = finales.map(alts => alts.reduce((b, a) => parseOrder(a).items.length > parseOrder(b).items.length ? a : b, alts[0])).join(' ');
+    $('voiceTranscript').textContent = '“' + mejor + '”';
+    procesarPedido(mejor);
+  };
+  try { recog.start(); } catch (err) { setVoice('No se pudo iniciar el micrófono. Intenta de nuevo.', 'error'); }
+}
+
+$('voiceBtn').addEventListener('click', () => { if (escuchando && recog) recog.stop(); else iniciarVoz(); });
+$('voiceForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const texto = $('voiceText').value.trim();
+  if (!texto) return;
+  $('voiceTranscript').textContent = '“' + texto + '”';
+  if (procesarPedido(texto)) $('voiceText').value = '';
+});
+
 // ============ 7. CHATBOT ============
 $('chatbotBtn').addEventListener('click', () => $('chatbotWindow').classList.toggle('hidden'));
 $('closeChatbotBtn').addEventListener('click', () => $('chatbotWindow').classList.add('hidden'));
@@ -373,10 +571,13 @@ const CAT_NAMES = { calientes: "cafés calientes", frias: "bebidas frías", repo
 function botReply(text) {
   const q = norm(text);
 
-  // Buscar un producto por nombre
-  const found = products.find(p => norm(p.name).split(' ').filter(w => w.length > 4).some(w => q.includes(w)));
-  if (found && !has(q, ['recomien', 'sugier'])) return `${found.name}: ${found.desc} Cuesta ${money(found.price)}. Puedes agregarlo desde el menú.`;
-
+  // Pedidos: "quiero 2 croissants y un latte" -> se agregan al carrito y se abre el carrito
+  const { items } = parseOrder(text);
+  const esPregunta = has(q, PALABRAS_PREGUNTA) && !has(q, VERBOS_PEDIDO);
+  const quierePedir = has(q, VERBOS_PEDIDO) || items.some(i => i.explicit);
+  if (items.length && quierePedir && !esPregunta && !has(q, ['recomien', 'sugier'])) {
+    return `Listo, agregué ${agregarPedido(items)} a tu carrito. Revisa tu pedido y presiona el botón para comprar.`;
+  }
   if (has(q, ['hola', 'buenas', 'buenos dias', 'buenas tardes'])) return "¡Hola! ☕ ¿Quieres ver horarios, el menú o que te recomiende algo?";
   if (has(q, ['horario', 'abren', 'abierto', 'cierran', 'hora']) ) return "Abrimos de lunes a domingo, de 7:00 a 22:00.";
   if (has(q, ['ubicacion', 'donde', 'direccion', 'llegar'])) return "Estamos en Av. Principal #123, Centro Histórico.";
@@ -399,6 +600,11 @@ function botReply(text) {
   }
   if (has(q, ['menu', 'producto', 'carta', 'que tienen', 'venden'])) return "Tenemos " + products.length + " productos: " + Object.values(CAT_NAMES).join(", ") + ". Entra a la sección Menú para verlos todos.";
   if (has(q, ['gracias'])) return "¡De nada! Aquí estoy si necesitas algo más ☕";
+  // Información de un producto por su nombre (después de las demás respuestas)
+  if (items.length) {
+    const f = items[0].p;
+    return `${f.name}: ${f.desc} Cuesta ${money(f.price)}. Para pedirlo escribe, por ejemplo: "quiero 2 ${f.name.toLowerCase()}".`;
+  }
   return "No estoy seguro de haber entendido 😅. Prueba con: horarios, menú, ubicación, cómo pedir o \"recomiéndame algo\".";
 }
 
@@ -473,5 +679,5 @@ route();
   };
   $('splashEnter').addEventListener('click', () => entrar('#inicio'));
   $('splashMenu').addEventListener('click', () => entrar('#menu'));
-  setTimeout(() => $('splashEnter').focus(), 3800);
+  setTimeout(() => $('splashEnter').focus(), 4800);
 })();

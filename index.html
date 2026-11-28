@@ -13,109 +13,43 @@
 </head>
 <body>
 
-  <!-- PORTADA ANIMADA -->
+  <!-- ANIMACIÓN DE ENTRADA -->
   <div id="splash" class="splash" role="dialog" aria-label="Portada de Kaué Coffee">
-    <div class="splash-beans" aria-hidden="true">
-      <i style="--x:6%;--s:18px;--d:17s;--l:-3s;--r:20deg"></i>
-      <i style="--x:17%;--s:26px;--d:21s;--l:-11s;--r:-30deg"></i>
-      <i style="--x:29%;--s:14px;--d:15s;--l:-6s;--r:60deg"></i>
-      <i style="--x:42%;--s:22px;--d:23s;--l:-17s;--r:-10deg"></i>
-      <i style="--x:58%;--s:16px;--d:18s;--l:-1s;--r:45deg"></i>
-      <i style="--x:70%;--s:28px;--d:24s;--l:-13s;--r:-50deg"></i>
-      <i style="--x:81%;--s:15px;--d:16s;--l:-8s;--r:15deg"></i>
-      <i style="--x:92%;--s:21px;--d:20s;--l:-4s;--r:-25deg"></i>
-    </div>
     <div class="splash-inner">
       <div class="cup-stage">
-        <svg class="pour-scene" viewBox="0 0 400 320" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <svg class="pour-scene" viewBox="0 0 300 240" xmlns="http://www.w3.org/2000/svg">
           <defs>
-            <clipPath id="cupClip"><path d="M118 190 A50 7 0 0 1 218 190 V228 Q218 266 168 266 Q118 266 118 228 Z"/></clipPath>
-            <linearGradient id="coffeeGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b5773f"/><stop offset="1" stop-color="#3f2410"/></linearGradient>
-            <radialGradient id="crema" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#dca468"/><stop offset="1" stop-color="#8a5226"/></radialGradient>
-            <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecca62"/><stop offset="1" stop-color="#a8821f"/></linearGradient>
-            <linearGradient id="skinGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8d6b4"/><stop offset="1" stop-color="#e5b186"/></linearGradient>
-            <radialGradient id="haloGrad"><stop offset="0" stop-color="#c59b27" stop-opacity=".32"/><stop offset="1" stop-color="#c59b27" stop-opacity="0"/></radialGradient>
-            <radialGradient id="shadowGrad"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+            <clipPath id="cupClip"><path d="M72 128 H152 V168 Q152 204 112 204 Q72 204 72 168 Z"/></clipPath>
+            <linearGradient id="coffeeGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#a8703c"/><stop offset="1" stop-color="#4a2b14"/>
+            </linearGradient>
           </defs>
-
-          <circle class="halo" cx="186" cy="196" r="135" fill="url(#haloGrad)"/>
-          <circle class="halo-ring" cx="186" cy="196" r="114"/>
-          <circle class="halo-ring2" cx="186" cy="196" r="98"/>
-          <ellipse cx="172" cy="288" rx="104" ry="9" fill="url(#shadowGrad)"/>
-
-          <ellipse cx="168" cy="274" rx="84" ry="11" fill="url(#goldGrad)"/>
-          <ellipse cx="168" cy="271" rx="58" ry="6.5" fill="rgba(60,40,5,.28)"/>
-
-          <path class="cup-glass" d="M118 190 H218 V228 Q218 266 168 266 Q118 266 118 228 Z"/>
-
-          <!-- chorro (queda detrás del café para "entrar" en él) -->
-          <g class="stream">
-            <path class="s1" pathLength="100" d="M162 152 C152 152 148 158 148 174 L148 262"/>
-            <path class="s2" pathLength="100" d="M162 152 C152 152 148 158 148 174 L148 262"/>
-          </g>
-
-          <g clip-path="url(#cupClip)">
-            <g class="level">
-              <rect x="112" y="192" width="112" height="100" fill="url(#coffeeGrad)"/>
-              <ellipse cx="168" cy="192" rx="52" ry="8" fill="url(#crema)"/>
-              <g transform="translate(0 115.6) scale(1 .4)"><path class="heart" d="M168 205 C148 191 152 177 162 177 C166 177 168 180 168 183 C168 180 170 177 174 177 C184 177 188 191 168 205 Z"/></g>
-              <g class="ripple-vis">
-                <ellipse class="ring r1" cx="148" cy="192" rx="14" ry="3.5"/>
-                <ellipse class="ring r2" cx="148" cy="192" rx="14" ry="3.5"/>
-              </g>
-            </g>
-          </g>
-
-          <g class="level">
-            <g class="ripple-vis">
-              <circle class="drop" style="--dx:-9px;animation-delay:0s" cx="148" cy="190" r="1.8"/>
-              <circle class="drop" style="--dx:8px;animation-delay:.3s" cx="148" cy="190" r="1.5"/>
-              <circle class="drop" style="--dx:-4px;animation-delay:.6s" cx="148" cy="190" r="1.3"/>
-            </g>
-          </g>
-
-          <path class="cup-body" d="M118 190 V228 Q118 266 168 266 Q218 266 218 228 V190"/>
-          <path class="cup-handle" d="M218 204 H226 Q252 204 252 228 Q252 252 222 250"/>
-          <ellipse class="rim" cx="168" cy="190" rx="50" ry="7"/>
-          <path class="glint" d="M127 204 V226 Q127 244 140 254"/>
-
+          <ellipse class="saucer" cx="112" cy="214" rx="68" ry="8"/>
+          <path class="cup-glass" d="M72 128 H152 V168 Q152 204 112 204 Q72 204 72 168 Z"/>
+          <g clip-path="url(#cupClip)"><rect class="coffee" x="68" y="140" width="88" height="70" fill="url(#coffeeGrad)"/></g>
+          <rect class="stream" x="110" y="74" width="4" height="112" rx="2"/>
+          <path class="cup-handle" d="M152 142 H160 Q182 142 182 164 Q182 186 156 186"/>
+          <path class="cup-body" d="M72 128 H152 V168 Q152 204 112 204 Q72 204 72 168 Z"/>
+          <ellipse class="rim" cx="112" cy="128" rx="40" ry="5"/>
           <g class="steam-lines">
-            <path d="M150 176 q-7 -9 0 -18 q7 -9 0 -18"/>
-            <path d="M168 172 q-7 -9 0 -18 q7 -9 0 -18"/>
-            <path d="M186 176 q-7 -9 0 -18 q7 -9 0 -18"/>
+            <path d="M96 118 q-6 -8 0 -16 q6 -8 0 -16"/>
+            <path d="M112 118 q-6 -8 0 -16 q6 -8 0 -16"/>
+            <path d="M128 118 q-6 -8 0 -16 q6 -8 0 -16"/>
           </g>
-
-          <g transform="translate(90 148)"><path class="spark" style="animation-delay:4.9s" d="M0 -8 C1 -2 2 -1 8 0 C2 1 1 2 0 8 C-1 2 -2 1 -8 0 C-2 -1 -1 -2 0 -8Z"/></g>
-          <g transform="translate(262 196)"><path class="spark" style="animation-delay:5.3s" d="M0 -6 C1 -2 2 -1 6 0 C2 1 1 2 0 6 C-1 2 -2 1 -6 0 C-2 -1 -1 -2 0 -6Z"/></g>
-          <g transform="translate(72 232)"><path class="spark" style="animation-delay:5.7s" d="M0 -5 C1 -2 2 -1 5 0 C2 1 1 2 0 5 C-1 2 -2 1 -5 0 C-2 -1 -1 -2 0 -5Z"/></g>
-
-          <!-- MANO + CAFETERA -->
-          <g class="rig">
-            <path class="arm-line" d="M336 164 L432 127"/>
-            <path class="sleeve-edge" d="M372 150 L452 119"/>
-            <path class="sleeve" d="M372 150 L452 119"/>
-            <path class="cuff" d="M366 152 L378 147.4"/>
-
-            <path class="spout-edge" d="M192 186 Q166 190 166 166 Q166 154 162 150"/>
-            <path class="spout" d="M192 186 Q166 190 166 166 Q166 154 162 150"/>
-            <path class="handle" d="M267 138 H284 Q306 138 306 162 Q306 186 284 186 H271"/>
-
-            <path class="pot-body" d="M192 130 H258 Q266 130 266 138 L270 184 Q270 194 260 194 H196 Q186 194 186 184 L190 138 Q190 130 192 130 Z" fill="url(#goldGrad)"/>
-            <path class="pot-band" d="M188.6 168 H268.4"/>
-            <path class="pot-shine" d="M198 142 L196 180"/>
-            <path class="pot-lid" d="M198 130 Q228 98 258 130 Z"/>
-            <circle class="pot-knob" cx="228" cy="112" r="5"/>
-            <circle cx="228" cy="150" r="13" fill="#f4f6f8" opacity=".96"/>
-            <ellipse cx="228" cy="150" rx="5.5" ry="8.5" transform="rotate(35 228 150)" fill="#6b3f1d"/>
-            <path d="M224 156 Q230 150 232 144" stroke="#f4f6f8" stroke-width="1.8" fill="none" stroke-linecap="round"/>
-
-            <rect class="skin" x="310" y="132" width="34" height="60" rx="16"/>
-            <rect class="finger" x="278" y="138" width="46" height="12" rx="6"/>
-            <rect class="finger" x="276" y="150" width="48" height="12" rx="6"/>
-            <rect class="finger" x="276" y="162" width="48" height="12" rx="6"/>
-            <rect class="finger" x="281" y="174" width="43" height="12" rx="6"/>
-            <path class="thumb-edge" d="M334 146 Q314 124 288 133"/>
-            <path class="thumb" d="M334 146 Q314 124 288 133"/>
+          <g class="pot">
+            <path class="pot-handle" d="M208 94 Q248 92 248 118 Q248 146 206 142"/>
+            <path class="pot-body" d="M112 72 L146 80 L206 80 Q213 80 212 88 L206 146 Q205 156 195 156 L160 156 Q150 156 149 146 L144 98 Q128 92 112 72 Z"/>
+            <path class="pot-lid" d="M158 80 Q178 58 198 80 Z"/>
+            <circle class="pot-knob" cx="178" cy="62" r="4.5"/>
+            <path class="pot-shine" d="M157 102 L160 140"/>
+            <path class="arm" d="M262 114 L336 66"/>
+            <path class="cuff" d="M296 92 L312 82"/>
+            <rect class="skin" x="232" y="100" width="34" height="44" rx="14"/>
+            <rect class="finger" x="214" y="104" width="38" height="9" rx="4.5"/>
+            <rect class="finger" x="214" y="114" width="38" height="9" rx="4.5"/>
+            <rect class="finger" x="214" y="124" width="38" height="9" rx="4.5"/>
+            <rect class="finger" x="216" y="134" width="34" height="9" rx="4.5"/>
+            <path class="thumb" d="M240 102 Q230 90 218 96"/>
           </g>
         </svg>
       </div>
@@ -235,6 +169,18 @@
   <section id="menuView" class="menu-section hidden">
     <h2>Nuestro menú</h2>
     <p class="section-subtitle">Selecciona tus productos favoritos y realiza tu pedido en línea.</p>
+    <div class="voice-panel">
+      <button id="voiceBtn" class="voice-btn" type="button" aria-label="Pedir por voz"><i class="fa-solid fa-microphone"></i></button>
+      <div class="voice-info">
+        <strong>Pide con tu voz</strong>
+        <p id="voiceStatus" class="voice-status">Toca el micrófono y di, por ejemplo: «quiero dos croissants y un latte de vainilla».</p>
+        <p id="voiceTranscript" class="voice-transcript"></p>
+        <form id="voiceForm" class="voice-form">
+          <input type="text" id="voiceText" placeholder="O escribe tu pedido aquí..." autocomplete="off">
+          <button type="submit" class="btn-primary">Agregar</button>
+        </form>
+      </div>
+    </div>
     <div class="category-filters">
       <button class="filter-btn active" data-category="todos">Todos</button>
       <button class="filter-btn" data-category="calientes">Cafés calientes</button>
@@ -303,6 +249,7 @@
     <div class="modal-content">
       <span class="close-modal" id="closeCartModal">&times;</span>
       <h3>Tu pedido</h3>
+      <p id="cartHint" class="cart-hint hidden"></p>
       <div id="cartItemsList" class="cart-items-list"></div>
       <div class="cart-summary">
         <p>Total: <strong id="cartTotal">$0.00 MXN</strong></p>
@@ -336,7 +283,7 @@
         <button id="closeChatbotBtn">&times;</button>
       </div>
       <div class="chatbot-messages" id="chatbotMessages">
-        <div class="message bot-message">¡Hola! ☕ Soy el asistente de Kaué. Toca una opción o escríbeme tu duda.</div>
+        <div class="message bot-message">¡Hola! ☕ Soy el asistente de Kaué. Toca una opción o escríbeme tu duda. También puedo tomar tu pedido: escribe «quiero 2 croissants y un latte».</div>
       </div>
       <div class="chatbot-chips" id="chatbotChips">
         <button data-q="horarios">Horarios</button>
