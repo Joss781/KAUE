@@ -266,6 +266,8 @@ async function cargarPedidos() {
     const { data: ps } = await sb.from('perfiles').select('id, nombre_completo').in('id', ids);
     (ps || []).forEach(p => { nombres[p.id] = p.nombre_completo; });
   }
+  pedidosCache = {};
+  data.forEach(v => { pedidosCache[v.id] = { v, nombre: nombres[v.usuario_id] || 'Cliente' }; });
   list.innerHTML = data.map(v => {
     const items = (Array.isArray(v.productos) ? v.productos : []).map(i => `<li><span>${Number(i.cantidad) || 1} × ${esc(i.nombre || '')}</span><span>${money((Number(i.precio) || 0) * (Number(i.cantidad) || 1))}</span></li>`).join('');
     const opts = ESTADOS.map(([val, txt]) => `<option value="${val}"${val === v.estado ? ' selected' : ''}>${txt}</option>`).join('');
@@ -275,7 +277,7 @@ async function cargarPedidos() {
         <div class="pedido-meta"><i class="fa-solid fa-user"></i> ${esc(nombres[v.usuario_id] || 'Cliente')}</div>
         <ul class="pedido-items">${items}</ul>
         <div class="pedido-foot"><strong>${money(Number(v.total))}</strong>
-          <select onchange="cambiarEstado(${v.id}, this.value)" aria-label="Estado del pedido">${opts}</select></div>
+          <span class="pedido-acciones"><button class="btn-print" type="button" onclick="imprimirComanda(${v.id})" aria-label="Imprimir pedido"><i class="fa-solid fa-print"></i></button><select onchange="cambiarEstado(${v.id}, this.value)" aria-label="Estado del pedido">${opts}</select></span></div>
       </div>`;
   }).join('');
 }
@@ -342,14 +344,17 @@ $('checkoutBtn').addEventListener('click', async () => {
 
   const limpiar = () => { stage.remove(); btn.disabled = false; };
   setTimeout(() => {
-    html2pdf().set(opt).from(clone).save().then(() => {
+    html2pdf().set(opt).from(clone).outputPdf('blob').then(blob => {
       limpiar();
+      ultimoTicket = { blob, folio, nombre: opt.filename };
+      descargarBlob(blob, opt.filename);
       cart = [];
       saveCartState();
       updateCartUI();
       $('cartModal').classList.add('hidden');
       localStorage.setItem('kaue_order_endtime', Date.now() + 15 * 60 * 1000);
       iniciarNotificacionPedido();
+      mostrarTicketListo();
     }).catch(err => {
       limpiar();
       console.error(err);
@@ -555,6 +560,103 @@ $('voiceForm').addEventListener('submit', e => {
   $('voiceTranscript').textContent = '“' + texto + '”';
   if (procesarPedido(texto)) $('voiceText').value = '';
 });
+
+// ============ IMPRESIÓN (impresora Wi-Fi conectada a internet) ============
+// IMPRESION_REMOTA = true: al comprar, el ticket se envía por internet a la impresora del local (/api/imprimir).
+const IMPRESION_REMOTA = true;
+let ultimoTicket = null;
+let pedidosCache = {};
+
+function descargarBlob(blob, nombre) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+const blobABase64 = blob => new Promise((ok, fail) => {
+  const r = new FileReader();
+  r.onload = () => ok(String(r.result).split(',')[1]);
+  r.onerror = fail;
+  r.readAsDataURL(blob);
+});
+
+function setImpresion(msg, tipo) {
+  const s = $('printStatus');
+  s.textContent = msg;
+  s.className = 'voice-status' + (tipo ? ' ' + tipo : '');
+}
+
+// Imprime un PDF con la impresora del equipo (abre el cuadro de impresión)
+function imprimirBlobPDF(blob) {
+  const url = URL.createObjectURL(blob);
+  const f = document.createElement('iframe');
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  f.onload = () => {
+    try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { window.open(url, '_blank'); }
+    setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 60000);
+  };
+  f.src = url;
+  document.body.appendChild(f);
+}
+
+// Imprime una página HTML con la impresora del equipo
+function imprimirHTML(html) {
+  const f = document.createElement('iframe');
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  f.onload = () => {
+    try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { alert('No se pudo abrir la impresión.'); }
+    setTimeout(() => f.remove(), 30000);
+  };
+  f.srcdoc = html;
+  document.body.appendChild(f);
+}
+
+// Envía el PDF por internet a la impresora del local
+async function enviarAImpresora(ticket) {
+  setImpresion('Enviando el ticket a la impresora por internet…');
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (sb) {
+      const { data } = await sb.auth.getSession();
+      if (data.session) headers.Authorization = 'Bearer ' + data.session.access_token;
+    }
+    const r = await fetch('/api/imprimir', { method: 'POST', headers, body: JSON.stringify({ pdf: await blobABase64(ticket.blob), folio: ticket.folio }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'No se pudo enviar el ticket a la impresora.');
+    setImpresion('Ticket enviado a la impresora ✓', 'ok');
+  } catch (err) {
+    const m = /fetch|network/i.test(err.message) ? 'No hay conexión con el servidor de impresión.' : err.message;
+    setImpresion(m + ' Puedes usar «Imprimir en este equipo».', 'error');
+  }
+}
+
+function mostrarTicketListo() {
+  $('ticketFolio').textContent = ultimoTicket.folio;
+  setImpresion('');
+  $('ticketModal').classList.remove('hidden');
+  if (IMPRESION_REMOTA) enviarAImpresora(ultimoTicket);
+  else setImpresion('Puedes imprimir tu ticket con el botón de abajo.');
+}
+
+$('ticketPrintBtn').addEventListener('click', () => ultimoTicket && imprimirBlobPDF(ultimoTicket.blob));
+$('ticketRemoteBtn').addEventListener('click', () => ultimoTicket && enviarAImpresora(ultimoTicket));
+$('ticketDownloadBtn').addEventListener('click', () => ultimoTicket && descargarBlob(ultimoTicket.blob, ultimoTicket.nombre));
+$('closeTicketModal').addEventListener('click', () => $('ticketModal').classList.add('hidden'));
+
+// Comanda de un pedido (panel de empleados)
+function htmlComanda(v, nombre) {
+  const filas = (Array.isArray(v.productos) ? v.productos : []).map(i =>
+    `<tr><td>${Number(i.cantidad) || 1}</td><td>${esc(i.nombre || '')}</td><td style="text-align:right">${money((Number(i.precio) || 0) * (Number(i.cantidad) || 1))}</td></tr>`).join('');
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Pedido</title>
+<style>@page{margin:12mm}body{font-family:Arial,sans-serif;font-size:13px;color:#222}h1{font-size:20px;margin:0}h2{font-size:15px;margin:2px 0 10px}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{padding:6px 4px;border-bottom:1px solid #ccc;text-align:left}.t{font-size:16px;text-align:right;margin-top:12px}</style></head>
+<body><h1>KAUÉ COFFEE</h1><h2>Pedido KC-${String(v.id).padStart(6, '0')}</h2>
+<p>Cliente: ${esc(nombre)}<br>Fecha: ${new Date(v.fecha).toLocaleString('es-MX')}<br>Estado: ${esc(v.estado)}</p>
+<table><thead><tr><th>Cant.</th><th>Producto</th><th style="text-align:right">Importe</th></tr></thead><tbody>${filas}</tbody></table>
+<p class="t"><strong>Total: ${money(Number(v.total))}</strong></p></body></html>`;
+}
+window.imprimirComanda = id => { const c = pedidosCache[id]; if (c) imprimirHTML(htmlComanda(c.v, c.nombre)); };
 
 // ============ 7. CHATBOT ============
 $('chatbotBtn').addEventListener('click', () => $('chatbotWindow').classList.toggle('hidden'));
